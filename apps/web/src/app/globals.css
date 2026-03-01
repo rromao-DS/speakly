@@ -1,0 +1,41 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand: #2563eb;
+  --brand-dark: #1d4ed8;
+}
+
+@layer base {
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-brand-600 text-white px-6 py-3 rounded-xl font-semibold
+           hover:bg-brand-700 active:scale-95 transition-all duration-150
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply bg-white text-brand-600 border-2 border-brand-200 px-6 py-3 rounded-xl
+           font-semibold hover:bg-brand-50 active:scale-95 transition-all duration-150;
+  }
+  .card {
+    @apply bg-white rounded-2xl shadow-sm border border-gray-100 p-6;
+  }
+  .xp-badge {
+    @apply inline-flex items-center gap-1 bg-amber-100 text-amber-700
+           px-3 py-1 rounded-full text-sm font-semibold;
+  }
+  .streak-badge {
+    @apply inline-flex items-center gap-1 bg-orange-100 text-orange-600
+           px-3 py-1 rounded-full text-sm font-semibold;
+  }
+}

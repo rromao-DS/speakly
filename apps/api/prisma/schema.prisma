@@ -1,0 +1,342 @@
+// Speakly - Database Schema
+// AI-powered English learning platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ──────────────────────────────────────────────────────────────────────
+
+enum LanguageLevel {
+  A1
+  A2
+  B1
+  B2
+  C1
+  C2
+}
+
+enum LearningGoal {
+  daily_conversation
+  business_english
+  travel
+  academic
+  job_interview
+}
+
+enum NativeLanguage {
+  pt_BR
+  pt_PT
+  es
+  fr
+  de
+  other
+}
+
+enum MessageRole {
+  user
+  assistant
+  system
+}
+
+enum MessageType {
+  text
+  audio
+  correction
+  translation
+}
+
+enum ExerciseType {
+  multiple_choice
+  fill_in_blank
+  translation
+  free_speaking
+  pronunciation
+  dialogue
+}
+
+enum LessonCategory {
+  vocabulary
+  grammar
+  pronunciation
+  listening
+  speaking
+  business
+  idioms
+  phrasal_verbs
+}
+
+// ─── User ───────────────────────────────────────────────────────────────────────
+
+model User {
+  id               String         @id @default(cuid())
+  email            String?        @unique
+  telegramId       String?        @unique
+  name             String
+  passwordHash     String?
+  nativeLanguage   NativeLanguage @default(pt_BR)
+  currentLevel     LanguageLevel  @default(A1)
+  learningGoals    LearningGoal[]
+  dailyGoalMinutes Int            @default(10)
+  timezone         String         @default("America/Sao_Paulo")
+  avatarUrl        String?
+  isActive         Boolean        @default(true)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  // Relations
+  progress         UserProgress?
+  dailyProgress    DailyProgress[]
+  conversations    Conversation[]
+  lessonCompletions LessonCompletion[]
+  achievements     UserAchievement[]
+  vocabulary       UserVocabulary[]
+  xpEvents         XpEvent[]
+  sessions         Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// ─── Progress ───────────────────────────────────────────────────────────────────
+
+model UserProgress {
+  id                  String        @id @default(cuid())
+  userId              String        @unique
+  totalXp             Int           @default(0)
+  currentLevel        LanguageLevel @default(A1)
+  currentStreak       Int           @default(0)
+  longestStreak       Int           @default(0)
+  lastActiveDate      DateTime?
+  lessonsCompleted    Int           @default(0)
+  exercisesCompleted  Int           @default(0)
+  minutesPracticed    Int           @default(0)
+  wordsLearned        Int           @default(0)
+  conversationCount   Int           @default(0)
+  fluencyScore        Int           @default(0)
+  grammarScore        Int           @default(0)
+  vocabularyScore     Int           @default(0)
+  pronunciationScore  Int           @default(0)
+  updatedAt           DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_progress")
+}
+
+model DailyProgress {
+  id                  String   @id @default(cuid())
+  userId              String
+  date                String   // YYYY-MM-DD
+  xpEarned            Int      @default(0)
+  minutesPracticed    Int      @default(0)
+  lessonsCompleted    Int      @default(0)
+  exercisesCompleted  Int      @default(0)
+  goalReached         Boolean  @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("daily_progress")
+}
+
+model XpEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  amount    Int
+  source    String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("xp_events")
+}
+
+// ─── Lessons ────────────────────────────────────────────────────────────────────
+
+model LessonModule {
+  id          String        @id @default(cuid())
+  title       String
+  description String
+  level       LanguageLevel
+  order       Int
+  isPublished Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  lessons Lesson[]
+
+  @@map("lesson_modules")
+}
+
+model Lesson {
+  id               String         @id @default(cuid())
+  moduleId         String?
+  title            String
+  description      String
+  category         LessonCategory
+  level            LanguageLevel
+  goals            LearningGoal[]
+  estimatedMinutes Int            @default(10)
+  xpReward         Int            @default(50)
+  order            Int
+  isPublished      Boolean        @default(false)
+  content          Json           // Generated lesson content
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  module      LessonModule?      @relation(fields: [moduleId], references: [id])
+  exercises   Exercise[]
+  completions LessonCompletion[]
+
+  @@map("lessons")
+}
+
+model Exercise {
+  id            String       @id @default(cuid())
+  lessonId      String
+  type          ExerciseType
+  prompt        String
+  promptAudio   String?
+  options       String[]
+  correctAnswer String
+  explanation   String
+  xpReward      Int          @default(10)
+  order         Int
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@map("exercises")
+}
+
+model LessonCompletion {
+  id               String   @id @default(cuid())
+  userId           String
+  lessonId         String
+  score            Int
+  xpEarned         Int
+  timeSpentSeconds Int
+  completedAt      DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id])
+
+  @@unique([userId, lessonId])
+  @@map("lesson_completions")
+}
+
+// ─── Conversations ──────────────────────────────────────────────────────────────
+
+model Conversation {
+  id        String    @id @default(cuid())
+  userId    String
+  topic     String?
+  context   String?
+  xpEarned  Int       @default(0)
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  type           MessageType @default(text)
+  content        String
+  audioUrl       String?
+  transcription  String?
+  corrections    Json?
+  translation    String?
+  createdAt      DateTime    @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+
+// ─── Vocabulary ─────────────────────────────────────────────────────────────────
+
+model VocabularyCard {
+  id                 String        @id @default(cuid())
+  word               String        @unique
+  translation        String
+  pronunciation      String
+  exampleSentence    String
+  exampleTranslation String
+  category           String
+  level              LanguageLevel
+
+  userVocabulary UserVocabulary[]
+
+  @@map("vocabulary_cards")
+}
+
+model UserVocabulary {
+  id            String    @id @default(cuid())
+  userId        String
+  cardId        String
+  easeFactor    Float     @default(2.5)
+  interval      Int       @default(1)
+  repetitions   Int       @default(0)
+  nextReviewAt  DateTime  @default(now())
+  lastReviewedAt DateTime?
+  addedAt       DateTime  @default(now())
+
+  user User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card VocabularyCard @relation(fields: [cardId], references: [id])
+
+  @@unique([userId, cardId])
+  @@map("user_vocabulary")
+}
+
+// ─── Achievements ───────────────────────────────────────────────────────────────
+
+model AchievementDef {
+  id           String @id
+  slug         String @unique
+  title        String
+  description  String
+  category     String
+  icon         String
+  xpReward     Int
+  requireType  String
+  requireValue Int
+
+  userAchievements UserAchievement[]
+
+  @@map("achievement_definitions")
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement AchievementDef @relation(fields: [achievementId], references: [id])
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}
